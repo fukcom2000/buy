@@ -1,1 +1,1169 @@
 
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>小賬本</title>
+    <script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      if (params.get("hatch_target") === "tv") root.dataset.hatchTarget = "tv";
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+  </script>
+    <style>
+      :root{
+        color-scheme: light dark;
+        --bg:#f2f2f7; --bg2:#e9e9ee; --card:#ffffff; --card2:#f7f7fa;
+        --ink:#1c1c1e; --ink2:#5a5a60; --ink3:#8e8e96;
+        --line:#e3e3e8; --green:#0e7c5b; --green-soft:#e2f2ec;
+        --red:#d64541; --red-soft:#fdeceb; --amber:#b97d10; --amber-soft:#fdf3dd;
+        --blue:#2470b8; --chip:#ececf1; --keypad:#ececf1; --key:#ffffff;
+        --shadow:0 8px 28px rgba(20,24,40,.10);
+        --tabbar:rgba(255,255,255,.92);
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#0c0e0d; --bg2:#000000; --card:#1b1e1d; --card2:#232726;
+          --ink:#f2f4f3; --ink2:#b9bebc; --ink3:#7e8582;
+          --line:#2e3331; --green:#3ecf9b; --green-soft:#14352a;
+          --red:#ff7a72; --red-soft:#3d201d; --amber:#f0b64a; --amber-soft:#38300f;
+          --blue:#6db3f2; --chip:#2a2e2d; --keypad:#141716; --key:#262a29;
+          --shadow:0 8px 28px rgba(0,0,0,.5);
+          --tabbar:rgba(20,23,22,.94);
+        }
+      }
+      *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+      html,body{margin:0;padding:0;}
+      body{
+        background:var(--bg2);
+        color:var(--ink);
+        font-family:-apple-system,BlinkMacSystemFont,"PingFang HK","PingFang TC","Helvetica Neue","Microsoft JhengHei",sans-serif;
+        font-size:16px; line-height:1.45;
+      }
+      button,[role="button"],select,input,textarea{font:inherit;color:inherit;}
+      button{cursor:pointer;}
+      .app{
+        max-width:430px; margin:0 auto; min-height:100dvh; background:var(--bg);
+        padding-top:env(safe-area-inset-top);
+        padding-bottom:calc(86px + env(safe-area-inset-bottom));
+        position:relative;
+      }
+      @media (min-width:520px){
+        .app{border-left:1px solid var(--line);border-right:1px solid var(--line);}
+      }
+      main{padding:0 16px;}
+      /* ---------- month bar ---------- */
+      .monthbar{
+        display:flex;align-items:center;justify-content:space-between;gap:8px;
+        padding:14px 16px 6px;
+      }
+      .monthbar h1{font-size:22px;margin:0;font-weight:800;letter-spacing:.2px;}
+      .monthbar .sub{font-size:12.5px;color:var(--ink3);margin-top:1px;}
+      .mnav{display:flex;gap:6px;align-items:center;}
+      .mnav button{
+        min-width:40px;min-height:40px;border:1px solid var(--line);background:var(--card);
+        border-radius:12px;font-size:17px;line-height:1;padding:0 10px;
+      }
+      .mnav button.today{font-size:13px;font-weight:700;color:var(--green);}
+      /* ---------- cards ---------- */
+      .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px;}
+      .card h2{font-size:16px;margin:0 0 4px;font-weight:800;}
+      .card .hint{font-size:13px;color:var(--ink2);margin:0 0 10px;}
+      .sumgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:8px;text-align:left;}
+      .sumgrid .lab{font-size:12px;color:var(--ink3);}
+      .sumgrid .val{font-size:16px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.3px;}
+      .val.exp{color:var(--red);} .val.inc{color:var(--green);}
+      .val.bal.neg{color:var(--red);}
+      .budgetbar{height:10px;border-radius:99px;background:var(--chip);overflow:hidden;margin:10px 0 6px;}
+      .budgetbar i{display:block;height:100%;border-radius:99px;background:var(--green);transition:width .3s;}
+      .budgetbar i.warn{background:var(--amber);} .budgetbar i.over{background:var(--red);}
+      .budgetmeta{display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink2);font-variant-numeric:tabular-nums;}
+      .overnote{margin-top:8px;font-size:13px;font-weight:700;color:var(--red);background:var(--red-soft);border-radius:10px;padding:8px 10px;}
+      .seednote{margin-top:10px;font-size:12.5px;color:var(--amber);background:var(--amber-soft);border-radius:10px;padding:8px 10px;}
+      .seednote button{border:0;background:none;color:inherit;font-weight:800;text-decoration:underline;min-height:32px;padding:0 2px;}
+      /* ---------- search ---------- */
+      .searchrow{margin-top:14px;display:flex;gap:8px;}
+      .searchrow input{
+        flex:1;min-height:44px;border:1px solid var(--line);background:var(--card);
+        border-radius:12px;padding:0 14px;font-size:15px;outline:none;
+      }
+      .searchrow input:focus{border-color:var(--green);}
+      /* ---------- tx list ---------- */
+      .daygroup{margin-top:16px;}
+      .dayhead{display:flex;justify-content:space-between;align-items:baseline;padding:0 2px 6px;}
+      .dayhead .d{font-size:13.5px;font-weight:800;color:var(--ink2);}
+      .dayhead .t{font-size:12.5px;color:var(--ink3);font-variant-numeric:tabular-nums;}
+      .txlist{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;}
+      .tx{
+        display:flex;align-items:center;gap:11px;width:100%;text-align:left;border:0;background:none;
+        padding:11px 13px;min-height:58px;border-bottom:1px solid var(--line);
+      }
+      .tx:last-child{border-bottom:0;}
+      .tx:active{background:var(--card2);}
+      .tx .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:19px;flex:none;}
+      .tx .mid{flex:1;min-width:0;}
+      .tx .nm{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .tx .meta{font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .tx .amt{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;flex:none;}
+      .tx .amt.inc{color:var(--green);}
+      .empty{padding:34px 18px;text-align:center;color:var(--ink3);font-size:14px;}
+      .empty .big{font-size:34px;margin-bottom:6px;}
+      /* ---------- tab bar ---------- */
+      .tabbar{
+        position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(430px,100%);
+        background:var(--tabbar);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+        border-top:1px solid var(--line);
+        padding:6px 10px calc(8px + env(safe-area-inset-bottom));
+        display:grid;grid-template-columns:1fr 1fr 76px 1fr;align-items:end;z-index:40;
+      }
+      .tab{
+        border:0;background:none;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+        font-size:11px;color:var(--ink3);font-weight:600;border-radius:12px;padding:4px 0;
+      }
+      .tab .ti{font-size:21px;line-height:1.1;}
+      .tab.on{color:var(--green);}
+      .fabwrap{display:flex;justify-content:center;}
+      .fab{
+        width:56px;height:56px;border-radius:50%;border:0;background:var(--green);color:#fff;
+        font-size:30px;line-height:1;font-weight:600;box-shadow:0 6px 18px rgba(14,124,91,.4);
+        margin-top:-22px;display:grid;place-items:center;
+      }
+      .fab:active{transform:scale(.95);}
+      /* ---------- stats ---------- */
+      .donutwrap{display:flex;gap:14px;align-items:center;}
+      .donutwrap svg{flex:none;}
+      .legend{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px;}
+      .legrow{display:flex;align-items:center;gap:8px;font-size:13.5px;}
+      .legrow .dot{width:10px;height:10px;border-radius:3px;flex:none;}
+      .legrow .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .legrow .v{font-weight:700;font-variant-numeric:tabular-nums;}
+      .legrow .p{color:var(--ink3);width:44px;text-align:right;font-variant-numeric:tabular-nums;}
+      .stat3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px;}
+      .stat3 .box{background:var(--card2);border-radius:12px;padding:10px;}
+      .stat3 .lab{font-size:11.5px;color:var(--ink3);}
+      .stat3 .v{font-size:16.5px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums;}
+      .stat3 .v.up{color:var(--red);} .stat3 .v.down{color:var(--green);}
+      .chartbox{width:100%;}
+      .chartbox svg{width:100%;height:auto;display:block;}
+      .cmprow{padding:11px 0;border-bottom:1px solid var(--line);}
+      .cmprow:last-child{border-bottom:0;padding-bottom:2px;}
+      .cmphead{display:flex;align-items:baseline;gap:8px;font-size:14px;}
+      .cmphead .n{font-weight:700;flex:1;}
+      .cmphead .diff{font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;}
+      .diff.up{color:var(--red);} .diff.down{color:var(--green);} .diff.flat{color:var(--ink3);}
+      .cmpbars{margin-top:7px;display:flex;flex-direction:column;gap:4px;}
+      .cmpbar{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--ink3);}
+      .cmpbar .tag{width:30px;flex:none;}
+      .cmpbar .track{flex:1;height:9px;background:var(--chip);border-radius:99px;overflow:hidden;}
+      .cmpbar .fill{height:100%;border-radius:99px;}
+      .cmpbar .amt{width:74px;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink2);flex:none;}
+      /* ---------- settings ---------- */
+      .field{margin-top:10px;}
+      .field label{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin-bottom:6px;}
+      .field input[type="text"],.field input[type="number"],.field input[type="url"],.field textarea{
+        width:100%;min-height:46px;border:1px solid var(--line);background:var(--card2);
+        border-radius:12px;padding:10px 12px;font-size:15px;outline:none;
+      }
+      .field textarea{min-height:120px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;line-height:1.5;resize:vertical;}
+      .field input:focus,.field textarea:focus{border-color:var(--green);}
+      .btn{
+        display:inline-flex;align-items:center;justify-content:center;gap:6px;
+        min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);
+        background:var(--card2);font-weight:700;font-size:14.5px;
+      }
+      .btn.primary{background:var(--green);border-color:var(--green);color:#fff;}
+      .btn.danger{color:var(--red);}
+      .btn:disabled{opacity:.45;}
+      .btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+      .btnrow .btn{flex:1;min-width:130px;}
+      .status{font-size:13px;margin-top:9px;min-height:18px;color:var(--ink2);white-space:pre-wrap;word-break:break-word;}
+      .status.ok{color:var(--green);font-weight:700;} .status.err{color:var(--red);font-weight:700;}
+      .recrow{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);}
+      .recrow:last-child{border-bottom:0;}
+      .recrow .mid{flex:1;min-width:0;}
+      .recrow .nm{font-weight:700;font-size:14.5px;}
+      .recrow .meta{font-size:12px;color:var(--ink3);}
+      .switch{position:relative;width:50px;height:30px;flex:none;display:inline-block;}
+      .switch input{
+        appearance:none;-webkit-appearance:none;display:block;width:50px;height:30px;margin:0;cursor:pointer;
+        border-radius:99px;background:var(--chip);transition:.2s;outline:none;position:relative;border:0;
+      }
+      .switch input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);transition:.2s;}
+      .switch input:checked{background:var(--green);}
+      .switch input:checked::after{left:23px;}
+      details.codebox{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--card2);}
+      details.codebox summary{min-height:44px;display:flex;align-items:center;padding:0 12px;font-weight:700;font-size:14px;cursor:pointer;}
+      details.codebox .inner{padding:0 12px 12px;}
+      details.codebox pre{margin:0;white-space:pre-wrap;word-break:break-word;font-size:11px;line-height:1.55;font-family:ui-monospace,Menlo,monospace;color:var(--ink2);}
+      .steps{margin:8px 0 0;padding-left:20px;font-size:13.5px;color:var(--ink2);}
+      .steps li{margin:5px 0;}
+      /* ---------- sheet / keypad ---------- */
+      .backdrop{
+        position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:none;
+      }
+      .backdrop.open{display:block;}
+      .sheet{
+        position:fixed;left:50%;transform:translate(-50%,105%);bottom:0;width:min(430px,100%);
+        background:var(--bg);z-index:61;border-radius:22px 22px 0 0;max-height:96dvh;
+        display:flex;flex-direction:column;overflow:hidden;
+        padding:10px 16px calc(14px + env(safe-area-inset-bottom));
+        transition:transform .28s cubic-bezier(.32,.9,.35,1);
+      }
+      .sheet-scroll{overflow-y:auto;min-height:0;-webkit-overflow-scrolling:touch;}
+      .sheet.open{transform:translate(-50%,0);}
+      .grab{width:40px;height:5px;border-radius:99px;background:var(--line);margin:2px auto 10px;}
+      .sheet h2{font-size:17px;margin:0 0 2px;font-weight:800;text-align:center;}
+      .amt-display{
+        text-align:center;padding:8px 0 2px;font-variant-numeric:tabular-nums;
+      }
+      .amt-display .expr{font-size:15px;color:var(--ink3);min-height:20px;}
+      .amt-display .total{font-size:42px;font-weight:800;line-height:1.15;}
+      .amt-display .total small{font-size:20px;color:var(--ink3);font-weight:700;}
+      .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--chip);border-radius:12px;padding:3px;margin-top:10px;}
+      .seg button{min-height:40px;border:0;background:none;border-radius:9px;font-weight:800;font-size:15px;color:var(--ink2);}
+      .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 5px rgba(0,0,0,.14);}
+      .seg button.on.exp{color:var(--red);} .seg button.on.inc{color:var(--green);}
+      .catgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px;}
+      .cat{
+        border:1.5px solid var(--line);background:var(--card);border-radius:14px;min-height:64px;
+        display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12.5px;font-weight:600;padding:6px 2px;
+      }
+      .cat .ci{font-size:21px;}
+      .cat.on{border-color:var(--green);background:var(--green-soft);}
+      .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px;}
+      .chipbtn{
+        border:1.5px solid var(--line);background:var(--card);border-radius:99px;min-height:38px;
+        padding:0 14px;font-size:13.5px;font-weight:600;
+      }
+      .chipbtn.on{border-color:var(--green);background:var(--green-soft);color:var(--green);font-weight:800;}
+      .sheet .lab{font-size:12.5px;font-weight:700;color:var(--ink3);margin-top:14px;}
+      .daterow{display:flex;gap:8px;margin-top:8px;}
+      .daterow input[type="date"],.noteinput{
+        flex:1;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:0 12px;font-size:15px;outline:none;width:100%;
+      }
+      .rec-toggle{display:flex;align-items:center;justify-content:space-between;margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:48px;}
+      .rec-toggle .t{font-size:14.5px;font-weight:700;}
+      .rec-toggle .s{font-size:12px;color:var(--ink3);}
+      .keypad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px;background:var(--keypad);border-radius:18px;padding:10px;}
+      .key{
+        min-height:52px;border:0;border-radius:14px;background:var(--key);font-size:24px;font-weight:600;
+        box-shadow:0 1px 2px rgba(0,0,0,.08);font-variant-numeric:tabular-nums;
+      }
+      .key:active{filter:brightness(.92);}
+      .key.op{color:var(--green);font-weight:800;}
+      .key.fn{font-size:19px;color:var(--ink2);}
+      .donebtn{
+        width:100%;min-height:54px;margin-top:10px;border:0;border-radius:14px;background:var(--green);
+        color:#fff;font-size:17px;font-weight:800;
+      }
+      .donebtn:disabled{opacity:.4;}
+      .delbtn{width:100%;min-height:48px;margin-top:8px;border:0;border-radius:14px;background:var(--red-soft);color:var(--red);font-size:15px;font-weight:800;}
+      .toast{
+        position:fixed;left:50%;transform:translate(-50%,20px);bottom:calc(104px + env(safe-area-inset-bottom));
+        background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-size:14px;font-weight:700;
+        opacity:0;pointer-events:none;transition:.25s;z-index:80;max-width:88vw;text-align:center;
+      }
+      .toast.show{opacity:1;transform:translate(-50%,0);}
+      [hidden]{display:none !important;}
+      /* ---------- widget ---------- */
+      .widget-view{display:none;}
+      html[data-hatch-view="widget"] .app, html[data-hatch-view="widget"] .sheet, html[data-hatch-view="widget"] .backdrop{display:none !important;}
+      html[data-hatch-view="widget"] .widget-view{
+        display:flex;flex-direction:column;justify-content:center;gap:4px;
+        width:100%;height:100dvh;padding:16px;color:var(--ink);
+        font-family:-apple-system,BlinkMacSystemFont,"PingFang HK","PingFang TC",sans-serif;
+      }
+      .widget-view .w-lab{font-size:12px;color:var(--ink2);font-weight:700;}
+      .widget-view .w-amt{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;}
+      .widget-view .w-sub{font-size:12.5px;color:var(--ink2);font-variant-numeric:tabular-nums;}
+      .widget-view .budgetbar{margin:6px 0 2px;}
+      html[data-hatch-size="small"] .widget-view .w-hide-s{display:none;}
+      html[data-hatch-size="small"] .widget-view{padding:12px;}
+      html[data-hatch-size="small"] .widget-view .w-amt{font-size:20px;}
+      html[data-hatch-size="small"] .widget-view .w-sub{font-size:11px;}
+      html[data-hatch-size="watch"] .widget-view .w-amt, html[data-hatch-size="watch_round"] .widget-view .w-amt{font-size:20px;}
+      html[data-hatch-size="watch_round"] .widget-view{padding:26px;text-align:center;align-items:center;}
+    </style>
+  </head>
+  <body>
+    <!-- Widget (home screen / watch glance) -->
+    <section class="widget-view" id="widgetView" aria-label="小賬本小工具">
+      <div class="w-lab" id="wMonth">本月支出</div>
+      <div class="w-amt" id="wExp">HK$0</div>
+      <div class="w-sub" id="wBal">結餘 HK$0</div>
+      <div class="budgetbar w-hide-s"><i id="wBar" style="width:0%"></i></div>
+      <div class="w-sub w-hide-s" id="wBudget">未設定預算</div>
+    </section>
+
+    <div class="app" id="appView">
+      <div class="monthbar">
+        <div>
+          <h1 id="monthTitle">本月</h1>
+          <div class="sub">小賬本 · 個人記賬</div>
+        </div>
+        <div class="mnav">
+          <button id="prevMonth" aria-label="上一個月">‹</button>
+          <button class="today" id="thisMonth">今月</button>
+          <button id="nextMonth" aria-label="下一個月">›</button>
+        </div>
+      </div>
+
+      <main>
+        <!-- ======== 明細 ======== -->
+        <section id="view-list">
+          <div class="card" style="margin-top:6px">
+            <div class="sumgrid">
+              <div><div class="lab">本月支出</div><div class="val exp" id="sumExp">HK$0</div></div>
+              <div><div class="lab">本月收入</div><div class="val inc" id="sumInc">HK$0</div></div>
+              <div><div class="lab">結餘</div><div class="val bal" id="sumBal">HK$0</div></div>
+            </div>
+            <div id="budgetBlock">
+              <div class="budgetbar"><i id="budgetFill" style="width:0%"></i></div>
+              <div class="budgetmeta"><span id="budgetText">未設定每月預算</span><span id="budgetPct"></span></div>
+              <div class="overnote" id="overNote" hidden></div>
+            </div>
+            <div class="seednote" id="seedNote" hidden>而家顯示緊示範數據，方便你試玩各項功能。記咗自己嘅數之後，可以 <button id="clearSeed">清除示範數據</button>。</div>
+          </div>
+
+          <div class="searchrow">
+            <input type="search" id="searchInput" placeholder="搜尋備註、分類、付款方式…" autocomplete="off" />
+          </div>
+          <div id="txGroups"></div>
+        </section>
+
+        <!-- ======== 統計 ======== -->
+        <section id="view-stats" hidden>
+          <div class="card" style="margin-top:6px">
+            <h2>分類佔比</h2>
+            <p class="hint" id="donutHint">本月支出分佈</p>
+            <div class="donutwrap">
+              <svg width="132" height="132" viewBox="0 0 132 132" role="img" aria-label="分類佔比圓環圖">
+                <circle cx="66" cy="66" r="54" fill="none" stroke="var(--chip)" stroke-width="17"/>
+                <g id="donutSegs"></g>
+                <text id="donutTotal" x="66" y="63" text-anchor="middle" font-size="12.5" font-weight="800" fill="var(--ink)">HK$0</text>
+                <text x="66" y="82" text-anchor="middle" font-size="11" fill="var(--ink3)">本月支出</text>
+              </svg>
+              <div class="legend" id="donutLegend"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>每週消費趨勢</h2>
+            <p class="hint">近 8 週支出（每週一至日），睇吓使錢節奏有冇失控。</p>
+            <div class="chartbox" id="weeklyChart"></div>
+            <div class="stat3">
+              <div class="box"><div class="lab">本週支出</div><div class="v" id="wkNow">—</div></div>
+              <div class="box"><div class="lab">上週支出</div><div class="v" id="wkPrev">—</div></div>
+              <div class="box"><div class="lab">本週 vs 上週</div><div class="v" id="wkDiff">—</div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>每類別月度比較</h2>
+            <p class="hint" id="cmpHint">本月 vs 上月（支出）</p>
+            <div id="cmpList"></div>
+          </div>
+
+          <div class="card">
+            <h2>近 6 個月支出</h2>
+            <p class="hint">每月總支出</p>
+            <div class="chartbox" id="sixChart"></div>
+          </div>
+        </section>
+
+        <!-- ======== 設定 ======== -->
+        <section id="view-settings" hidden>
+          <div class="card" style="margin-top:6px">
+            <h2>每月預算</h2>
+            <p class="hint">設定每月支出上限，主頁會顯示進度，超出會提示。</p>
+            <div class="field">
+              <label for="budgetInput">每月預算（HK$）</label>
+              <input type="number" id="budgetInput" inputmode="decimal" min="0" placeholder="例如 12000" />
+            </div>
+            <div class="btnrow"><button class="btn primary" id="saveBudget">儲存預算</button></div>
+            <div class="status" id="budgetStatus"></div>
+          </div>
+
+          <div class="card">
+            <h2>每月重複項目</h2>
+            <p class="hint">租金、電話費等固定開支。開啟後每月同一日自動記入；喺度可以隨時停止。</p>
+            <div id="recList"></div>
+          </div>
+
+          <div class="card">
+            <h2>Google Sheets 同步備份</h2>
+            <p class="hint">將記錄同步去你自己嘅 Google 試算表做雲端備份。兩個方法，揀一個：</p>
+            <p class="hint" style="margin-bottom:2px"><strong>方法 A（最簡單）：</strong>貼上試算表連結，之後「複製全部」再去 Sheets 貼上；要還原就用「從 Sheets 匯入」。</p>
+            <ol class="steps">
+              <li>去 <a href="https://sheets.google.com" target="_blank" rel="noopener">sheets.google.com</a> 開一個空白試算表，命名做「小賬本」。</li>
+              <li>將試算表連結貼入下面欄位（共用設定揀「知道連結的人可以檢視」先可以匯入）。</li>
+              <li>撳「複製全部記錄」→ 去 Sheets 揀 A1 格 → 貼上，完成備份。</li>
+            </ol>
+            <div class="field">
+              <label for="sheetInput">Google Sheets 連結或試算表 ID</label>
+              <input type="url" id="sheetInput" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off" />
+            </div>
+            <div class="btnrow">
+              <button class="btn primary" id="saveSheet">儲存連結</button>
+              <button class="btn" id="openSheet">開啟試算表</button>
+            </div>
+            <div class="btnrow">
+              <button class="btn" id="copyForSheets">複製全部記錄</button>
+              <button class="btn" id="importFromSheets">從 Sheets 匯入</button>
+            </div>
+            <div class="status" id="sheetStatus"></div>
+            <details class="codebox">
+              <summary>方法 B：Apps Script 自動同步（進階）</summary>
+              <div class="inner">
+                <p class="hint">喺試算表撳「擴充功能 → Apps Script」，貼上下面程式碼，部署做 Web App（存取權：任何人），將 Web App 網址貼入再撳推送，記錄會自動寫入試算表。</p>
+                <pre id="gasCode"></pre>
+                <div class="btnrow"><button class="btn" id="copyGas">複製 Apps Script 程式碼</button></div>
+                <div class="field">
+                  <label for="gasInput">Apps Script Web App 網址</label>
+                  <input type="url" id="gasInput" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" />
+                </div>
+                <div class="btnrow">
+                  <button class="btn" id="saveGas">儲存網址</button>
+                  <button class="btn primary" id="pushGas">推送到 Sheets</button>
+                </div>
+                <div class="status" id="gasStatus"></div>
+              </div>
+            </details>
+          </div>
+
+          <div class="card">
+            <h2>資料匯出 / 備份</h2>
+            <p class="hint">CSV 可以用 Excel 或 Google Sheets 開；JSON 係完整備份，可以隨時還原。</p>
+            <div class="btnrow">
+              <button class="btn" id="exportCsv">匯出 CSV</button>
+              <button class="btn" id="exportJson">備份 JSON</button>
+            </div>
+            <div class="btnrow">
+              <button class="btn" id="restoreBtn">還原 JSON 備份</button>
+              <button class="btn danger" id="clearAll">清除全部資料</button>
+            </div>
+            <input type="file" id="restoreFile" accept="application/json,.json" hidden />
+            <div class="status" id="dataStatus"></div>
+          </div>
+        </section>
+      </main>
+
+      <nav class="tabbar" aria-label="主要分頁">
+        <button class="tab on" data-view="list"><span class="ti">☰</span>明細</button>
+        <button class="tab" data-view="stats"><span class="ti">◔</span>統計</button>
+        <div class="fabwrap"><button class="fab" id="fabAdd" aria-label="記一筆">＋</button></div>
+        <button class="tab" data-view="settings"><span class="ti">⚙</span>設定</button>
+      </nav>
+    </div>
+
+    <!-- ======== 記一筆 sheet ======== -->
+    <div class="backdrop" id="backdrop"></div>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="記一筆">
+      <div class="grab"></div>
+      <h2 id="sheetTitle">記一筆</h2>
+      <div class="amt-display">
+        <div class="expr" id="kpExpr">&nbsp;</div>
+        <div class="total"><small>HK$</small> <span id="kpTotal">0</span></div>
+      </div>
+      <div class="sheet-scroll">
+      <div class="seg" role="tablist">
+        <button id="segExp" class="on exp">支出</button>
+        <button id="segInc">收入</button>
+      </div>
+      <div class="catgrid" id="catGrid"></div>
+      <div class="lab">付款方式</div>
+      <div class="chips" id="payChips"></div>
+      <div class="lab">日期同備註</div>
+      <div class="daterow">
+        <input type="date" id="txDate" />
+      </div>
+      <div class="daterow">
+        <input type="text" class="noteinput" id="txNote" placeholder="備註（例如：同屋企人飲茶）" autocomplete="off" />
+      </div>
+      <div class="rec-toggle" id="recToggleRow">
+        <div><div class="t">每月重複</div><div class="s">每月同一日自動記入，可喺設定停止</div></div>
+        <label class="switch"><input type="checkbox" id="txRecur" /></label>
+      </div>
+      </div>
+      <div class="keypad" id="keypad">
+        <button class="key" data-k="7">7</button><button class="key" data-k="8">8</button><button class="key" data-k="9">9</button><button class="key fn" data-k="back">⌫</button>
+        <button class="key" data-k="4">4</button><button class="key" data-k="5">5</button><button class="key" data-k="6">6</button><button class="key op" data-k="+">＋</button>
+        <button class="key" data-k="1">1</button><button class="key" data-k="2">2</button><button class="key" data-k="3">3</button><button class="key op" data-k="=">＝</button>
+        <button class="key fn" data-k="clear">C</button><button class="key" data-k="0">0</button><button class="key" data-k=".">.</button><button class="key fn" data-k="00">00</button>
+      </div>
+      <button class="donebtn" id="doneBtn" disabled>確定</button>
+      <button class="delbtn" id="delBtn" hidden>刪除呢筆</button>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+    "use strict";
+    /* ================= data ================= */
+    var CATS_EXP = [
+      {id:"dining", name:"餐飲", icon:"🍜", color:"#e4572e"},
+      {id:"coffee", name:"咖啡", icon:"☕", color:"#8a5a2b"},
+      {id:"transport", name:"交通", icon:"🚌", color:"#2470b8"},
+      {id:"housing", name:"住屋", icon:"🏠", color:"#0e7c5b"},
+      {id:"shopping", name:"購物", icon:"🛍️", color:"#d6336c"},
+      {id:"fun", name:"娛樂", icon:"🎬", color:"#7048b6"},
+      {id:"medical", name:"醫療", icon:"🏥", color:"#c92a2a"},
+      {id:"edu", name:"教育", icon:"📚", color:"#1971c2"},
+      {id:"daily", name:"日用品", icon:"🧴", color:"#2f9e44"},
+      {id:"telecom", name:"通訊", icon:"📱", color:"#0ca678"},
+      {id:"travel", name:"旅行", icon:"✈️", color:"#e8890c"},
+      {id:"other_exp", name:"其他", icon:"•••", color:"#868e96"}
+    ];
+    var CATS_INC = [
+      {id:"salary", name:"薪金", icon:"💼", color:"#0e7c5b"},
+      {id:"side", name:"兼職獎金", icon:"🎁", color:"#2f9e44"},
+      {id:"other_inc", name:"其他收入", icon:"💰", color:"#b97d10"}
+    ];
+    var ALL_CATS = CATS_EXP.concat(CATS_INC);
+    var PAYS = ["現金","八達通","信用卡","轉數快","PayMe","AlipayHK","WeChat Pay"];
+    var LS_KEY = "xiaozhangben_v3";
+
+    function catById(id){ for (var i=0;i<ALL_CATS.length;i++) if (ALL_CATS[i].id===id) return ALL_CATS[i]; return ALL_CATS[ALL_CATS.length-1]; }
+    function pad(n){ return (n<10?"0":"")+n; }
+    function ymd(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+    function parseYmd(s){ var p=s.split("-"); return new Date(+p[0], +p[1]-1, +p[2]); }
+    function monthKeyOf(s){ return s.slice(0,7); }
+    function mkOf(y,m){ return y+"-"+pad(m+1); }
+    function money(n){
+      var neg = n<0; n = Math.abs(Math.round(n*100)/100);
+      var s = n.toLocaleString("en-US",{minimumFractionDigits: (n%1?2:0), maximumFractionDigits:2});
+      return (neg?"−":"") + "HK$" + s;
+    }
+    function uid(){ return "t" + Date.now().toString(36) + Math.floor(Math.random()*1e6).toString(36); }
+
+    var state = load();
+    function load(){
+      try{
+        var raw = localStorage.getItem(LS_KEY);
+        if (raw){ var s = JSON.parse(raw); if (s && Array.isArray(s.txs)) return s; }
+      }catch(e){}
+      return null;
+    }
+    function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} }
+
+    function seedData(){
+      var txs=[], recs=[];
+      var now = new Date();
+      // deterministic demo pattern across the last 6 months (no randomness)
+      var dining = [86,128,64,210,52,98,146,73];
+      var coffee = [38,42,35,48,38,45];
+      var trans  = [12.4,25,46,12.4,33,58];
+      for (var back=5; back>=0; back--){
+        var base = new Date(now.getFullYear(), now.getMonth()-back, 1);
+        var y = base.getFullYear(), m = base.getMonth();
+        function D(day){ return ymd(new Date(y,m,Math.min(day,28))); }
+        var f = back; // vary a little per month
+        txs.push({id:uid()+back+"s", type:"inc", amount:28500, cat:"salary", pay:"轉數快", date:D(1), note:"月薪"});
+        txs.push({id:uid()+back+"r", type:"exp", amount:6500, cat:"housing", pay:"轉數快", date:D(2), note:"租金"});
+        txs.push({id:uid()+back+"u", type:"exp", amount:420+f*15, cat:"housing", pay:"信用卡", date:D(8), note:"水電煤"});
+        txs.push({id:uid()+back+"p", type:"exp", amount:198, cat:"telecom", pay:"信用卡", date:D(10), note:"電話費"});
+        for (var i=0;i<6;i++){
+          txs.push({id:uid()+back+"d"+i, type:"exp", amount:dining[(i+f)%dining.length], cat:"dining", pay:((i+f)%3===0?"現金":(i%2?"八達通":"PayMe")), date:D(3+i*4), note:["茶餐廳","同同事食晏","外賣","屋企人飲茶","拉麵","燒味飯"][(i+f)%6]});
+          txs.push({id:uid()+back+"c"+i, type:"exp", amount:coffee[(i+f)%coffee.length], cat:"coffee", pay:"八達通", date:D(4+i*4), note:"咖啡"});
+          txs.push({id:uid()+back+"t"+i, type:"exp", amount:trans[(i+f)%trans.length], cat:"transport", pay:"八達通", date:D(2+i*4), note:["地鐵","巴士","的士","地鐵","渡輪","巴士"][(i+f)%6]});
+        }
+        txs.push({id:uid()+back+"g", type:"exp", amount:356+f*22, cat:"daily", pay:"信用卡", date:D(12), note:"超市入貨"});
+        txs.push({id:uid()+back+"f", type:"exp", amount:120+f*30, cat:"fun", pay:"信用卡", date:D(15), note:"戲票 / 串流"});
+        if (back%2===0) txs.push({id:uid()+back+"sh", type:"exp", amount:499+f*40, cat:"shopping", pay:"信用卡", date:D(18), note:"網購"});
+        if (back===1) txs.push({id:uid()+back+"md", type:"exp", amount:680, cat:"medical", pay:"現金", date:D(20), note:"睇醫生"});
+        if (back===0) txs.push({id:uid()+back+"ed", type:"exp", amount:320, cat:"edu", pay:"信用卡", date:D(21), note:"買書"});
+      }
+      // trim future-dated demo entries in the current month
+      var todayS = ymd(new Date());
+      txs = txs.filter(function(t){ return t.date <= todayS; });
+      txs.forEach(function(t){ t.seed = true; });
+      recs.push({id:"rec_rent", type:"exp", amount:6500, cat:"housing", pay:"轉數快", day:2, note:"租金（每月）", active:true, lastApplied: mkOf(now.getFullYear(), now.getMonth())});
+      recs.push({id:"rec_tel", type:"exp", amount:198, cat:"telecom", pay:"信用卡", day:10, note:"電話費（每月）", active:true, lastApplied: mkOf(now.getFullYear(), now.getMonth())});
+      return { txs:txs, recs:recs, budget:12000, lastPay:"八達通", sheetId:"", gasUrl:"", seeded:true };
+    }
+
+    if (!state){ state = seedData(); save(); }
+
+    /* recurring: apply any months not yet applied, up to current month */
+    function applyRecurring(){
+      var now = new Date(); var curMk = mkOf(now.getFullYear(), now.getMonth());
+      var changed = false;
+      state.recs.forEach(function(r){
+        if (!r.active) return;
+        var mk = r.lastApplied || curMk;
+        var guard = 0;
+        while (mk < curMk && guard < 24){
+          var p = mk.split("-"); var y=+p[0], m=+p[1]-1;
+          var nm = new Date(y, m+1, 1); mk = mkOf(nm.getFullYear(), nm.getMonth());
+          var lastDay = new Date(nm.getFullYear(), nm.getMonth()+1, 0).getDate();
+          var d = new Date(nm.getFullYear(), nm.getMonth(), Math.min(r.day, lastDay));
+          if (d <= now){
+            state.txs.push({id:uid(), type:r.type, amount:r.amount, cat:r.cat, pay:r.pay, date:ymd(d), note:r.note, recurId:r.id});
+          }
+          r.lastApplied = mk; changed = true; guard++;
+        }
+        if (r.lastApplied !== mk){ r.lastApplied = mk; }
+      });
+      if (changed) save();
+    }
+    applyRecurring();
+
+    /* ================= view state ================= */
+    var viewMonth = (function(){ var n=new Date(); return {y:n.getFullYear(), m:n.getMonth()}; })();
+    var currentView = "list";
+    var searchQ = "";
+
+    function monthTxs(y, m){
+      var mk = mkOf(y,m);
+      return state.txs.filter(function(t){ return monthKeyOf(t.date)===mk; });
+    }
+    function sumType(list, type){
+      return list.filter(function(t){return t.type===type;}).reduce(function(a,t){return a+t.amount;},0);
+    }
+
+    /* ================= render: list ================= */
+    var $ = function(id){ return document.getElementById(id); };
+    function toast(msg){
+      var t = $("toast"); t.textContent = msg; t.classList.add("show");
+      clearTimeout(t._h); t._h = setTimeout(function(){ t.classList.remove("show"); }, 2200);
+    }
+    var WD = ["日","一","二","三","四","五","六"];
+    function renderList(){
+      $("monthTitle").textContent = viewMonth.y + "年" + (viewMonth.m+1) + "月";
+      var list = monthTxs(viewMonth.y, viewMonth.m);
+      var exp = sumType(list,"exp"), inc = sumType(list,"inc");
+      $("sumExp").textContent = money(exp);
+      $("sumInc").textContent = money(inc);
+      var bal = inc - exp;
+      $("sumBal").textContent = money(bal);
+      $("sumBal").classList.toggle("neg", bal<0);
+      // budget
+      var fill = $("budgetFill");
+      if (state.budget > 0){
+        var pct = Math.round(exp/state.budget*100);
+        fill.style.width = Math.min(100, pct) + "%";
+        fill.className = pct>=100 ? "over" : (pct>=80 ? "warn" : "");
+        $("budgetText").textContent = "預算 " + money(state.budget) + " · 已用 " + money(exp);
+        $("budgetPct").textContent = pct + "%";
+        var over = $("overNote");
+        if (exp > state.budget){ over.hidden = false; over.textContent = "⚠ 已超出預算 " + money(exp - state.budget) + "，本月使費要收一收。"; }
+        else over.hidden = true;
+      } else {
+        fill.style.width = "0%"; $("budgetText").textContent = "未設定每月預算（去「設定」加）"; $("budgetPct").textContent = ""; $("overNote").hidden = true;
+      }
+      $("seedNote").hidden = !state.seeded;
+      // groups
+      var q = searchQ.trim().toLowerCase();
+      var filtered = list.filter(function(t){
+        if (!q) return true;
+        var c = catById(t.cat);
+        return (t.note||"").toLowerCase().indexOf(q)>=0 || c.name.indexOf(q)>=0 || (t.pay||"").toLowerCase().indexOf(q)>=0;
+      });
+      filtered.sort(function(a,b){ return a.date<b.date ? 1 : (a.date>b.date ? -1 : 0); });
+      var groups = {}, order = [];
+      filtered.forEach(function(t){ if(!groups[t.date]){ groups[t.date]=[]; order.push(t.date);} groups[t.date].push(t); });
+      var html = "";
+      if (!filtered.length){
+        html = '<div class="empty"><div class="big">🧾</div>' + (q ? "搵唔到符合嘅記錄。" : "呢個月未有記錄，撳下面 ＋ 記第一筆。") + "</div>";
+      }
+      order.forEach(function(date){
+        var d = parseYmd(date);
+        var dayExp = sumType(groups[date],"exp"), dayInc = sumType(groups[date],"inc");
+        var tot = [];
+        if (dayExp) tot.push("支出 " + money(dayExp));
+        if (dayInc) tot.push("收入 " + money(dayInc));
+        html += '<div class="daygroup"><div class="dayhead"><span class="d">' + (d.getMonth()+1) + "月" + d.getDate() + "日 · 星期" + WD[d.getDay()] + '</span><span class="t">' + tot.join(" · ") + '</span></div><div class="txlist">';
+        groups[date].forEach(function(t){
+          var c = catById(t.cat);
+          html += '<button class="tx" data-edit="' + t.id + '">' +
+            '<span class="ic" style="background:' + c.color + '1f">' + c.icon + '</span>' +
+            '<span class="mid"><span class="nm">' + esc(t.note || c.name) + '</span><br><span class="meta">' + c.name + " · " + esc(t.pay||"") + (t.recurId ? " · 每月重複" : "") + '</span></span>' +
+            '<span class="amt ' + (t.type==="inc"?"inc":"") + '">' + (t.type==="inc"?"+":"−") + money(t.amount).replace("HK$","$") + "</span></button>";
+        });
+        html += "</div></div>";
+      });
+      $("txGroups").innerHTML = html;
+      Array.prototype.forEach.call(document.querySelectorAll("[data-edit]"), function(el){
+        el.addEventListener("click", function(){ openSheet(el.getAttribute("data-edit")); });
+      });
+      renderWidget();
+    }
+    function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(ch){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]; }); }
+
+    /* ================= render: stats ================= */
+    function renderStats(){
+      var list = monthTxs(viewMonth.y, viewMonth.m);
+      var exps = list.filter(function(t){return t.type==="exp";});
+      var total = sumType(exps,"exp");
+      /* donut */
+      var byCat = {};
+      exps.forEach(function(t){ byCat[t.cat] = (byCat[t.cat]||0) + t.amount; });
+      var entries = Object.keys(byCat).map(function(k){ return {cat:catById(k), amt:byCat[k]}; }).sort(function(a,b){return b.amt-a.amt;});
+      var C = 2*Math.PI*54, off = 0, segs = "";
+      entries.forEach(function(e){
+        var frac = total ? e.amt/total : 0;
+        var len = Math.max(0, frac*C - 2);
+        segs += '<circle cx="66" cy="66" r="54" fill="none" stroke="' + e.cat.color + '" stroke-width="17" stroke-dasharray="' + len + " " + (C-len) + '" stroke-dashoffset="' + (-off) + '" transform="rotate(-90 66 66)"/>';
+        off += frac*C;
+      });
+      $("donutSegs").innerHTML = segs;
+      $("donutTotal").textContent = money(total);
+      $("donutHint").textContent = (viewMonth.m+1) + "月支出分佈 · 共 " + exps.length + " 筆";
+      $("donutLegend").innerHTML = entries.length ? entries.map(function(e){
+        var p = total ? Math.round(e.amt/total*1000)/10 : 0;
+        return '<div class="legrow"><span class="dot" style="background:' + e.cat.color + '"></span><span class="n">' + e.cat.name + '</span><span class="v">' + money(e.amt) + '</span><span class="p">' + p + "%</span></div>";
+      }).join("") : '<div class="hint">呢個月未有支出記錄。</div>';
+
+      renderWeekly();
+      renderCompare(total);
+      renderSix();
+    }
+
+    function weekStart(d){ var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); var dow = (x.getDay()+6)%7; x.setDate(x.getDate()-dow); return x; }
+    function renderWeekly(){
+      var today = new Date();
+      var curStart = weekStart(today);
+      var weeks = [];
+      for (var i=7;i>=0;i--){
+        var s = new Date(curStart); s.setDate(s.getDate() - i*7);
+        var e = new Date(s); e.setDate(e.getDate()+6);
+        var sS = ymd(s), eS = ymd(e);
+        var amt = state.txs.filter(function(t){ return t.type==="exp" && t.date>=sS && t.date<=eS; }).reduce(function(a,t){return a+t.amount;},0);
+        weeks.push({start:s, end:e, amt:amt, cur:i===0});
+      }
+      var max = Math.max.apply(null, weeks.map(function(w){return w.amt;}).concat([1]));
+      var W=340, H=170, PL=8, PR=8, PT=22, PB=26, iw=W-PL-PR, ih=H-PT-PB;
+      var pts = weeks.map(function(w,i){
+        var x = PL + iw*(i/(weeks.length-1));
+        var y = PT + ih - (w.amt/max)*ih;
+        return {x:x, y:y, w:w};
+      });
+      var line = pts.map(function(p,i){ return (i?"L":"M") + p.x.toFixed(1) + " " + p.y.toFixed(1); }).join(" ");
+      var area = line + " L" + pts[pts.length-1].x.toFixed(1) + " " + (PT+ih) + " L" + pts[0].x.toFixed(1) + " " + (PT+ih) + " Z";
+      var grid = "";
+      [0,0.5,1].forEach(function(f){
+        var y = PT + ih - f*ih;
+        grid += '<line x1="' + PL + '" x2="' + (W-PR) + '" y1="' + y + '" y2="' + y + '" stroke="var(--line)" stroke-width="1"/>' +
+                '<text x="' + (W-PR) + '" y="' + (y-4) + '" text-anchor="end" font-size="9.5" fill="var(--ink3)">$' + Math.round(max*f).toLocaleString("en-US") + "</text>";
+      });
+      var dots = pts.map(function(p){
+        return '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + (p.w.cur?5:3.5) + '" fill="' + (p.w.cur?"var(--red)":"var(--green)") + '" stroke="var(--card)" stroke-width="2"/>' +
+          '<text x="' + p.x + '" y="' + (p.y-9) + '" text-anchor="middle" font-size="10" font-weight="700" fill="var(--ink)">' + (p.w.amt? Math.round(p.w.amt).toLocaleString("en-US") : "0") + "</text>" +
+          '<text x="' + p.x + '" y="' + (H-8) + '" text-anchor="middle" font-size="9.5" fill="' + (p.w.cur?"var(--red)":"var(--ink3)") + '" font-weight="' + (p.w.cur?"800":"400") + '">' + (p.w.cur ? "本週" : (p.w.start.getMonth()+1) + "/" + p.w.start.getDate()) + "</text>";
+      }).join("");
+      $("weeklyChart").innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="近8週消費趨勢圖">' + grid +
+        '<path d="' + area + '" fill="var(--green)" opacity="0.13"/>' +
+        '<path d="' + line + '" fill="none" stroke="var(--green)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' + dots + "</svg>";
+      var now = weeks[7].amt, prev = weeks[6].amt;
+      $("wkNow").textContent = money(now);
+      $("wkPrev").textContent = money(prev);
+      var dEl = $("wkDiff");
+      if (prev>0){
+        var pct = Math.round((now-prev)/prev*100);
+        dEl.textContent = (pct>0?"+":"") + pct + "%";
+        dEl.className = "v " + (pct>0 ? "up" : (pct<0 ? "down" : ""));
+      } else { dEl.textContent = now>0 ? "上週冇支出" : "—"; dEl.className = "v"; }
+    }
+
+    function renderCompare(){
+      var pm = new Date(viewMonth.y, viewMonth.m-1, 1);
+      var prevList = monthTxs(pm.getFullYear(), pm.getMonth()).filter(function(t){return t.type==="exp";});
+      var curList = monthTxs(viewMonth.y, viewMonth.m).filter(function(t){return t.type==="exp";});
+      var cur = {}, prev = {};
+      curList.forEach(function(t){ cur[t.cat]=(cur[t.cat]||0)+t.amount; });
+      prevList.forEach(function(t){ prev[t.cat]=(prev[t.cat]||0)+t.amount; });
+      var keys = {};
+      Object.keys(cur).forEach(function(k){keys[k]=1;}); Object.keys(prev).forEach(function(k){keys[k]=1;});
+      var rows = Object.keys(keys).map(function(k){ return {cat:catById(k), c:cur[k]||0, p:prev[k]||0}; })
+        .sort(function(a,b){ return Math.max(b.c,b.p)-Math.max(a.c,a.p); });
+      var max = Math.max.apply(null, rows.map(function(r){return Math.max(r.c,r.p);}).concat([1]));
+      $("cmpHint").textContent = viewMonth.y + "年" + (viewMonth.m+1) + "月 vs " + pm.getFullYear() + "年" + (pm.getMonth()+1) + "月（支出）";
+      if (!rows.length){ $("cmpList").innerHTML = '<div class="hint">呢兩個月都未有支出記錄。</div>'; return; }
+      $("cmpList").innerHTML = rows.map(function(r){
+        var diff = r.c - r.p;
+        var pctTxt = r.p>0 ? "（" + (diff>0?"+":"") + Math.round(diff/r.p*100) + "%）" : (r.c>0 ? "（新）" : "");
+        var cls = diff>0 ? "up" : (diff<0 ? "down" : "flat");
+        var sign = diff>0 ? "▲ +" : (diff<0 ? "▼ −" : "— ");
+        return '<div class="cmprow"><div class="cmphead"><span class="n">' + r.cat.icon + " " + r.cat.name + '</span>' +
+          '<span class="diff ' + cls + '">' + sign + money(Math.abs(diff)).replace("HK$","$") + " " + pctTxt + "</span></div>" +
+          '<div class="cmpbars">' +
+          '<div class="cmpbar"><span class="tag">本月</span><span class="track"><span class="fill" style="display:block;width:' + (r.c/max*100) + '%;background:' + r.cat.color + '"></span></span><span class="amt">' + money(r.c) + "</span></div>" +
+          '<div class="cmpbar"><span class="tag">上月</span><span class="track"><span class="fill" style="display:block;width:' + (r.p/max*100) + '%;background:' + r.cat.color + ';opacity:.35"></span></span><span class="amt">' + money(r.p) + "</span></div>" +
+          "</div></div>";
+      }).join("");
+    }
+
+    function renderSix(){
+      var data = [];
+      for (var i=5;i>=0;i--){
+        var d = new Date(viewMonth.y, viewMonth.m-i, 1);
+        var amt = sumType(monthTxs(d.getFullYear(), d.getMonth()), "exp");
+        data.push({label:(d.getMonth()+1)+"月", amt:amt, cur:i===0});
+      }
+      var max = Math.max.apply(null, data.map(function(d){return d.amt;}).concat([1]));
+      var W=340, H=168, PT=24, PB=24, ih=H-PT-PB, bw=34, gap=(W-16-data.length*bw)/(data.length-1 || 1);
+      var bars = data.map(function(d,i){
+        var h = Math.max(2, d.amt/max*ih), x = 8 + i*(bw+gap), y = PT + ih - h;
+        return '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + h + '" rx="6" fill="' + (d.cur?"var(--red)":"var(--green)") + '" opacity="' + (d.cur?1:.75) + '"/>' +
+          '<text x="' + (x+bw/2) + '" y="' + (y-6) + '" text-anchor="middle" font-size="10" font-weight="700" fill="var(--ink)">' + (d.amt? Math.round(d.amt).toLocaleString("en-US") : "0") + "</text>" +
+          '<text x="' + (x+bw/2) + '" y="' + (H-6) + '" text-anchor="middle" font-size="10.5" fill="var(--ink3)">' + d.label + "</text>";
+      }).join("");
+      $("sixChart").innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="近6個月支出柱狀圖"><line x1="8" x2="' + (W-8) + '" y1="' + (PT+ih) + '" y2="' + (PT+ih) + '" stroke="var(--line)"/>' + bars + "</svg>";
+    }
+
+    /* ================= render: settings ================= */
+    function renderSettings(){
+      $("budgetInput").value = state.budget || "";
+      $("sheetInput").value = state.sheetId ? ("https://docs.google.com/spreadsheets/d/" + state.sheetId) : "";
+      $("gasInput").value = state.gasUrl || "";
+      var list = state.recs;
+      $("recList").innerHTML = list.length ? list.map(function(r){
+        var c = catById(r.cat);
+        return '<div class="recrow"><span class="ic" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:19px;background:' + c.color + '1f">' + c.icon + '</span>' +
+          '<span class="mid"><span class="nm">' + esc(r.note || c.name) + '</span><br><span class="meta">每月 ' + r.day + " 號 · " + money(r.amount) + " · " + c.name + " · " + esc(r.pay) + '</span></span>' +
+          '<label class="switch"><input type="checkbox" data-rec="' + r.id + '"' + (r.active?" checked":"") + ' /></label>' +
+          '<button class="btn danger" data-recdel="' + r.id + '" style="min-height:40px;padding:0 10px">刪除</button></div>';
+      }).join("") : '<p class="hint">未有重複項目。記一筆嗰陣開啟「每月重複」就會加到嚟呢度。</p>';
+      Array.prototype.forEach.call(document.querySelectorAll("[data-rec]"), function(el){
+        el.addEventListener("change", function(){
+          var r = state.recs.find(function(x){return x.id===el.getAttribute("data-rec");});
+          if (r){ r.active = el.checked; if (r.active){ var n=new Date(); r.lastApplied = mkOf(n.getFullYear(), n.getMonth()); } save(); toast(r.active ? "已開啟每月重複" : "已停止每月重複"); }
+        });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll("[data-recdel]"), function(el){
+        el.addEventListener("click", function(){
+          state.recs = state.recs.filter(function(x){ return x.id !== el.getAttribute("data-recdel"); });
+          save(); renderSettings(); toast("已刪除重複項目");
+        });
+      });
+    }
+
+    /* ================= widget ================= */
+    function renderWidget(){
+      var n = new Date();
+      var list = monthTxs(n.getFullYear(), n.getMonth());
+      var exp = sumType(list,"exp"), inc = sumType(list,"inc");
+      $("wMonth").textContent = (n.getMonth()+1) + "月支出";
+      $("wExp").textContent = money(exp);
+      $("wBal").textContent = "結餘 " + money(inc-exp) + " · 收入 " + money(inc);
+      if (state.budget>0){
+        var pct = Math.round(exp/state.budget*100);
+        var bar = $("wBar"); bar.style.width = Math.min(100,pct)+"%"; bar.className = pct>=100?"over":(pct>=80?"warn":"");
+        $("wBudget").textContent = "預算 " + money(state.budget) + " · 已用 " + pct + "%";
+      } else $("wBudget").textContent = "未設定每月預算";
+    }
+
+    /* ================= sheet / keypad ================= */
+    var editingId = null, kpType = "exp", kpCat = "dining", kpPay = state.lastPay || "八達通", kpParts = [""];
+
+    function kpTotalVal(){
+      return kpParts.reduce(function(a,p){ return a + (parseFloat(p)||0); }, 0);
+    }
+    function kpRender(){
+      var joined = kpParts.map(function(p){ return p==="" ? "0" : p; }).join(" + ");
+      $("kpExpr").innerHTML = kpParts.length>1 ? esc(joined) + " =" : "&nbsp;";
+      var t = kpTotalVal();
+      $("kpTotal").textContent = (Math.round(t*100)/100).toLocaleString("en-US",{maximumFractionDigits:2});
+      $("doneBtn").disabled = !(t>0);
+      $("segExp").className = kpType==="exp" ? "on exp" : "";
+      $("segInc").className = kpType==="inc" ? "on inc" : "";
+      var cats = kpType==="exp" ? CATS_EXP : CATS_INC;
+      $("catGrid").innerHTML = cats.map(function(c){
+        return '<button class="cat' + (kpCat===c.id?" on":"") + '" data-cat="' + c.id + '"><span class="ci">' + c.icon + '</span>' + c.name + "</button>";
+      }).join("");
+      Array.prototype.forEach.call(document.querySelectorAll("[data-cat]"), function(el){
+        el.addEventListener("click", function(){ kpCat = el.getAttribute("data-cat"); kpRender(); });
+      });
+      $("payChips").innerHTML = PAYS.map(function(p){
+        return '<button class="chipbtn' + (kpPay===p?" on":"") + '" data-pay="' + p + '">' + p + "</button>";
+      }).join("");
+      Array.prototype.forEach.call(document.querySelectorAll("[data-pay]"), function(el){
+        el.addEventListener("click", function(){ kpPay = el.getAttribute("data-pay"); kpRender(); });
+      });
+    }
+    function openSheet(id){
+      editingId = id || null;
+      var t = id ? state.txs.find(function(x){return x.id===id;}) : null;
+      $("sheetTitle").textContent = t ? "修改記錄" : "記一筆";
+      kpType = t ? t.type : "exp";
+      kpCat = t ? t.cat : (kpType==="exp" ? "dining" : "salary");
+      kpPay = t ? (t.pay || state.lastPay) : (state.lastPay || "八達通");
+      kpParts = [t ? String(t.amount) : ""];
+      $("txDate").value = t ? t.date : ymd(new Date());
+      $("txNote").value = t ? (t.note||"") : "";
+      $("txRecur").checked = false;
+      $("recToggleRow").style.display = t ? "none" : "flex";
+      $("delBtn").hidden = !t;
+      kpRender();
+      $("backdrop").classList.add("open"); $("sheet").classList.add("open");
+    }
+    function closeSheet(){ $("backdrop").classList.remove("open"); $("sheet").classList.remove("open"); }
+    $("backdrop").addEventListener("click", closeSheet);
+    $("fabAdd").addEventListener("click", function(){ openSheet(null); });
+    $("segExp").addEventListener("click", function(){ kpType="exp"; if(!CATS_EXP.some(function(c){return c.id===kpCat;})) kpCat="dining"; kpRender(); });
+    $("segInc").addEventListener("click", function(){ kpType="inc"; if(!CATS_INC.some(function(c){return c.id===kpCat;})) kpCat="salary"; kpRender(); });
+
+    $("keypad").addEventListener("click", function(ev){
+      var b = ev.target.closest("[data-k]"); if(!b) return;
+      var k = b.getAttribute("data-k");
+      var cur = kpParts[kpParts.length-1];
+      if (k==="back"){ if (cur.length) kpParts[kpParts.length-1] = cur.slice(0,-1); else if (kpParts.length>1) kpParts.pop(); }
+      else if (k==="clear"){ kpParts = [""]; }
+      else if (k==="+"){ if (cur!=="") kpParts.push(""); }
+      else if (k==="="){ var tv = kpTotalVal(); if (tv>0) kpParts = [String(Math.round(tv*100)/100)]; }
+      else if (k==="."){ if (cur.indexOf(".")<0) kpParts[kpParts.length-1] = (cur===""?"0":cur) + "."; }
+      else { if (cur.replace(".","").length < 9) kpParts[kpParts.length-1] = (cur==="0" ? k : cur + k); }
+      kpRender();
+    });
+
+    $("doneBtn").addEventListener("click", function(){
+      var amt = Math.round(kpTotalVal()*100)/100;
+      if (!(amt>0)) return;
+      var date = $("txDate").value || ymd(new Date());
+      var note = $("txNote").value.trim();
+      state.lastPay = kpPay;
+      if (editingId){
+        var t = state.txs.find(function(x){return x.id===editingId;});
+        if (t){ t.type=kpType; t.amount=amt; t.cat=kpCat; t.pay=kpPay; t.date=date; t.note=note; }
+        toast("已更新記錄");
+      } else {
+        state.txs.push({id:uid(), type:kpType, amount:amt, cat:kpCat, pay:kpPay, date:date, note:note});
+        if ($("txRecur").checked){
+          var d = parseYmd(date);
+          state.recs.push({id:uid(), type:kpType, amount:amt, cat:kpCat, pay:kpPay, day:d.getDate(), note: note || catById(kpCat).name, active:true, lastApplied: monthKeyOf(date)});
+          toast("已記一筆，並設為每月重複");
+        } else toast("已記一筆：" + money(amt));
+      }
+      save(); closeSheet();
+      var dd = parseYmd(date); viewMonth = {y:dd.getFullYear(), m:dd.getMonth()};
+      renderAll();
+    });
+    $("delBtn").addEventListener("click", function(){
+      if (!editingId) return;
+      state.txs = state.txs.filter(function(x){return x.id!==editingId;});
+      save(); closeSheet(); renderAll(); toast("已刪除記錄");
+    });
+
+    /* ================= tabs & month nav ================= */
+    function switchView(v){
+      currentView = v;
+      $("view-list").hidden = v!=="list";
+      $("view-stats").hidden = v!=="stats";
+      $("view-settings").hidden = v!=="settings";
+      Array.prototype.forEach.call(document.querySelectorAll(".tab[data-view]"), function(el){
+        el.classList.toggle("on", el.getAttribute("data-view")===v);
+      });
+      if (v==="stats") renderStats();
+      if (v==="settings") renderSettings();
+      window.scrollTo(0,0);
+    }
+    Array.prototype.forEach.call(document.querySelectorAll(".tab[data-view]"), function(el){
+      el.addEventListener("click", function(){ switchView(el.getAttribute("data-view")); });
+    });
+    function shiftMonth(delta){
+      var d = new Date(viewMonth.y, viewMonth.m+delta, 1);
+      viewMonth = {y:d.getFullYear(), m:d.getMonth()};
+      renderList(); if (currentView==="stats") renderStats();
+    }
+    $("prevMonth").addEventListener("click", function(){ shiftMonth(-1); });
+    $("nextMonth").addEventListener("click", function(){ shiftMonth(1); });
+    $("thisMonth").addEventListener("click", function(){ var n=new Date(); viewMonth={y:n.getFullYear(),m:n.getMonth()}; renderList(); if(currentView==="stats") renderStats(); });
+    $("searchInput").addEventListener("input", function(){ searchQ = this.value; renderList(); });
+    $("clearSeed").addEventListener("click", function(){
+      state.txs = state.txs.filter(function(t){ return !t.seed; });
+      state.seeded = false; save(); renderAll(); toast("示範數據已清除");
+    });
+
+    /* ================= settings actions ================= */
+    $("saveBudget").addEventListener("click", function(){
+      var v = parseFloat($("budgetInput").value);
+      state.budget = isNaN(v) ? 0 : Math.max(0, v);
+      save(); renderList();
+      $("budgetStatus").textContent = state.budget>0 ? "已儲存：每月預算 " + money(state.budget) : "已清除預算。";
+      $("budgetStatus").className = "status ok";
+    });
+
+    /* ---- Google Sheets ---- */
+    var GAS_CODE = [
+      "function doPost(e) {",
+      "  var data = JSON.parse(e.postData.contents);",
+      "  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];",
+      "  if (sheet.getLastRow() === 0) {",
+      "    sheet.appendRow(['id','date','type','category','payment','amount','note']);",
+      "  }",
+      "  var ids = {};",
+      "  var vals = sheet.getDataRange().getValues();",
+      "  for (var i = 1; i < vals.length; i++) ids[vals[i][0]] = i + 1;",
+      "  data.rows.forEach(function(r) {",
+      "    if (ids[r.id]) {",
+      "      sheet.getRange(ids[r.id], 1, 1, 7).setValues([r.row]);",
+      "    } else { sheet.appendRow(r.row); }",
+      "  });",
+      "  return ContentService.createTextOutput('ok');",
+      "}"
+    ].join("\n");
+    $("gasCode").textContent = GAS_CODE;
+
+    function parseSheetId(v){
+      if (!v) return "";
+      var m = String(v).match(/\/d\/([a-zA-Z0-9-_]+)/);
+      if (m) return m[1];
+      return String(v).trim();
+    }
+    function txRow(t){
+      return [t.id, t.date, t.type==="inc"?"收入":"支出", catById(t.cat).name, t.pay||"", t.amount, t.note||""];
+    }
+    function sortedTxs(){ return state.txs.slice().sort(function(a,b){ return a.date<b.date?-1:1; }); }
+
+    $("saveSheet").addEventListener("click", function(){
+      state.sheetId = parseSheetId($("sheetInput").value);
+      save();
+      var s = $("sheetStatus");
+      if (state.sheetId){ s.textContent = "已儲存試算表連結。"; s.className="status ok"; }
+      else { s.textContent = "請先貼上試算表連結。"; s.className="status err"; }
+    });
+    $("openSheet").addEventListener("click", function(){
+      var id = parseSheetId($("sheetInput").value) || state.sheetId;
+      if (!id){ $("sheetStatus").textContent = "請先貼上試算表連結。"; $("sheetStatus").className="status err"; return; }
+      window.open("https://docs.google.com/spreadsheets/d/" + id, "_blank");
+    });
+    $("copyForSheets").addEventListener("click", function(){
+      var lines = [["id","date","type","category","payment","amount","note"].join("\t")];
+      sortedTxs().forEach(function(t){ lines.push(txRow(t).join("\t")); });
+      var text = lines.join("\n");
+      function done(){ var s=$("sheetStatus"); s.textContent = "已複製 " + state.txs.length + " 筆記錄。去 Google Sheets 揀 A1 格貼上就完成備份。"; s.className="status ok"; }
+      if (navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done, function(){ fallbackCopy(text); done(); }); }
+      else { fallbackCopy(text); done(); }
+    });
+    function fallbackCopy(text){
+      var ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta);
+      ta.select(); try{ document.execCommand("copy"); }catch(e){} document.body.removeChild(ta);
+    }
+    function parseCsv(text){
+      var rows = [], row = [], cur = "", inQ = false;
+      for (var i=0;i<text.length;i++){
+        var ch = text[i];
+        if (inQ){
+          if (ch==='"'){ if (text[i+1]==='"'){ cur+='"'; i++; } else inQ=false; }
+          else cur += ch;
+        } else if (ch==='"') inQ = true;
+        else if (ch===","){ row.push(cur); cur=""; }
+        else if (ch==="\n" || ch==="\r"){ if (ch==="\r" && text[i+1]==="\n") i++; row.push(cur); cur=""; if (row.length>1 || row[0]!=="") rows.push(row); row=[]; }
+        else cur += ch;
+      }
+      row.push(cur); if (row.length>1 || row[0]!=="") rows.push(row);
+      return rows;
+    }
+    $("importFromSheets").addEventListener("click", function(){
+      var id = parseSheetId($("sheetInput").value) || state.sheetId;
+      var s = $("sheetStatus");
+      if (!id){ s.textContent = "請先貼上試算表連結並儲存。"; s.className="status err"; return; }
+      state.sheetId = id; save();
+      s.textContent = "匯入緊…（試算表要設為「知道連結的人可以檢視」）"; s.className="status";
+      var url = "https://docs.google.com/spreadsheets/d/" + id + "/gviz/tq?tqx=out:csv";
+      fetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.text(); })
+      .then(function(text){
+        var rows = parseCsv(text);
+        if (!rows.length) throw new Error("試算表冇資料");
+        var start = (rows[0][0]==="id" || rows[0][1]==="date") ? 1 : 0;
+        var catByName = {}; ALL_CATS.forEach(function(c){ catByName[c.name]=c.id; });
+        var added = 0, updated = 0;
+        for (var i=start;i<rows.length;i++){
+          var r = rows[i]; if (r.length<6) continue;
+          var amt = parseFloat(r[5]); if (isNaN(amt)) continue;
+          var type = (r[2]==="收入" || r[2]==="inc") ? "inc" : "exp";
+          var cat = catByName[r[3]] || (type==="inc" ? "other_inc" : "other_exp");
+          var ex = state.txs.find(function(x){ return x.id===r[0]; });
+          if (ex){ ex.date=r[1]; ex.type=type; ex.cat=cat; ex.pay=r[4]; ex.amount=amt; ex.note=r[6]||""; updated++; }
+          else { state.txs.push({id:r[0]||uid(), date:r[1], type:type, cat:cat, pay:r[4], amount:amt, note:r[6]||""}); added++; }
+        }
+        state.seeded = false; save(); renderAll();
+        s.textContent = "同步完成：新增 " + added + " 筆、更新 " + updated + " 筆。"; s.className="status ok";
+      })
+      .catch(function(err){
+        s.textContent = "匯入失敗（" + err.message + "）。請確認試算表已設為「知道連結的人可以檢視」，或者改用複製貼上方法。"; s.className="status err";
+      });
+    });
+    $("copyGas").addEventListener("click", function(){
+      if (navigator.clipboard) navigator.clipboard.writeText(GAS_CODE).then(function(){ toast("已複製 Apps Script 程式碼"); });
+      else { fallbackCopy(GAS_CODE); toast("已複製 Apps Script 程式碼"); }
+    });
+    $("saveGas").addEventListener("click", function(){
+      state.gasUrl = $("gasInput").value.trim(); save();
+      var s=$("gasStatus"); s.textContent = state.gasUrl ? "已儲存 Web App 網址。" : "已清除網址。"; s.className="status ok";
+    });
+    $("pushGas").addEventListener("click", function(){
+      var url = $("gasInput").value.trim() || state.gasUrl;
+      var s = $("gasStatus");
+      if (!url){ s.textContent = "請先貼上 Apps Script Web App 網址。"; s.className="status err"; return; }
+      state.gasUrl = url; save();
+      s.textContent = "推送緊…"; s.className="status";
+      var payload = { rows: sortedTxs().map(function(t){ var r = txRow(t); return {id:t.id, row:r}; }) };
+      fetch(url, { method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain"}, body: JSON.stringify(payload) })
+      .then(function(){ s.textContent = "已推送 " + payload.rows.length + " 筆記錄去 Apps Script。因為瀏覽器限制冇法驗證回應，請開試算表確認資料已寫入。"; s.className="status ok"; })
+      .catch(function(err){ s.textContent = "推送失敗（" + err.message + "），請檢查 Web App 網址同部署設定。"; s.className="status err"; });
+    });
+
+    /* ---- CSV / JSON ---- */
+    function download(name, content, type){
+      var blob = new Blob([content], {type:type});
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
+    }
+    function csvText(){
+      var lines = [["id","date","type","category","payment","amount","note"].join(",")];
+      sortedTxs().forEach(function(t){
+        lines.push(txRow(t).map(function(v){ return '"' + String(v).replace(/"/g,'""') + '"'; }).join(","));
+      });
+      return "\uFEFF" + lines.join("\r\n");
+    }
+    $("exportCsv").addEventListener("click", function(){
+      download("小賬本_" + ymd(new Date()) + ".csv", csvText(), "text/csv;charset=utf-8");
+      $("dataStatus").textContent = "CSV 已下載，可以用 Excel 或 Google Sheets 開。"; $("dataStatus").className="status ok";
+    });
+    $("exportJson").addEventListener("click", function(){
+      download("小賬本備份_" + ymd(new Date()) + ".json", JSON.stringify(state, null, 2), "application/json");
+      $("dataStatus").textContent = "JSON 備份已下載。"; $("dataStatus").className="status ok";
+    });
+    $("restoreBtn").addEventListener("click", function(){ $("restoreFile").click(); });
+    $("restoreFile").addEventListener("change", function(){
+      var f = this.files[0]; if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function(){
+        try{
+          var s = JSON.parse(rd.result);
+          if (!s || !Array.isArray(s.txs)) throw new Error("格式不符");
+          state = s; save(); applyRecurring(); renderAll(); switchView("list");
+          $("dataStatus").textContent = "還原完成，共 " + state.txs.length + " 筆記錄。"; $("dataStatus").className="status ok";
+        }catch(e){ $("dataStatus").textContent = "還原失敗：唔係有效嘅小賬本備份檔。"; $("dataStatus").className="status err"; }
+      };
+      rd.readAsText(f); this.value = "";
+    });
+    $("clearAll").addEventListener("click", function(){
+      state.txs = []; state.recs = []; state.seeded = false; save(); renderAll(); renderSettings();
+      $("dataStatus").textContent = "全部記錄同重複項目已清除。"; $("dataStatus").className="status ok";
+      toast("已清除全部資料");
+    });
+
+    function renderAll(){ renderList(); if (currentView==="stats") renderStats(); if (currentView==="settings") renderSettings(); }
+    renderAll();
+    </script>
+  </body>
+</html>
